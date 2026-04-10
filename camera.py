@@ -25,6 +25,8 @@ class CameraCapture:
         self._cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         self._cap.set(cv2.CAP_PROP_FPS, fps)
 
+        # Minimizar el buffer interno de OpenCV (1 frame)
+        self._cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
         self._frame = None
         self._lock = threading.Lock()
