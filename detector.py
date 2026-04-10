@@ -95,6 +95,7 @@ class PoseDetector:
         while time.time() - start < duration:
             success, image = cap.read()
             if not success:
+                cv2.waitKey(1)
                 continue
 
             image = cv2.flip(image, 1)

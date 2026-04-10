@@ -1,14 +1,11 @@
 """
 Módulo de control: traduce las posiciones detectadas en teclas del juego.
 Maneja cooldowns, estados y la lógica específica de cada nivel de dificultad.
+Usa ctypes (keyboard_input) para envío de teclas de baja latencia (~microsegundos).
 """
 
 import time
-import pyautogui
-
-# Desactivar las medidas de seguridad de pyautogui para respuesta instantánea
-pyautogui.PAUSE = 0
-pyautogui.FAILSAFE = False
+import keyboard_input as kb
 
 
 class GameController:
@@ -50,6 +47,19 @@ class GameController:
     def state(self):
         return self._state
 
+    def set_sensitivity(self, offset):
+        """Recalcula los umbrales con un nuevo offset (cambia sensibilidad en vivo)."""
+        self._jump_threshold = self._normal_pos - offset
+        self._crouch_threshold = self._normal_pos + offset
+
+    def adjust_jump(self, delta):
+        """Mueve el umbral de salto. delta>0 = línea baja (más fácil)."""
+        self._jump_threshold += delta
+
+    def adjust_crouch(self, delta):
+        """Mueve el umbral de agacharse. delta>0 = línea baja (más difícil)."""
+        self._crouch_threshold += delta
+
     def update(self, position_y):
         """
         Actualiza el estado del controlador basándose en la posición Y actual.
@@ -64,7 +74,6 @@ class GameController:
             self._release_all()
             return "SIN DETECCIÓN", (100, 100, 100)
 
-        jump_mode = self._config["jump_mode"]
         crouch_mode = self._config["crouch_mode"]
 
         # ── Detectar SALTO ────────────────────────────────────────────
@@ -73,9 +82,9 @@ class GameController:
                 if now - self._last_jump_time > 0.4:  # Cooldown de salto
                     # Soltar agachado si estaba
                     if self._state == "crouching":
-                        pyautogui.keyUp('down')
+                        kb.release_key(kb.VK_DOWN)
 
-                    pyautogui.press('up')
+                    kb.press_key(kb.VK_UP)
                     self._last_jump_time = now
                     self._state = "jumping"
                     self._was_crouching = False
@@ -87,9 +96,9 @@ class GameController:
             if self._state != "crouching":
                 if now - self._last_crouch_time > 0.2:  # Cooldown de agacharse
                     if crouch_mode == "hold":
-                        pyautogui.keyDown('down')
+                        kb.hold_key(kb.VK_DOWN)
                     else:
-                        pyautogui.press('down')
+                        kb.press_key(kb.VK_DOWN)
                     self._last_crouch_time = now
                     self._state = "crouching"
                     self._was_crouching = True
@@ -98,23 +107,18 @@ class GameController:
 
         # ── Posición NORMAL ───────────────────────────────────────────
         else:
-            # Modo fácil: al volver de agachado a normal → disparar salto
-            if (self._was_crouching and self._state == "crouching"
-                    and jump_mode == "press"):
-                # El jugador se agachó y volvió a subir → eso es un salto en fácil
-                # Solo si no estamos muy cerca del umbral de agachado (hysteresis)
-                mid_zone = self._normal_pos
-                if position_y < mid_zone:
-                    if now - self._last_jump_time > 0.4:
-                        pyautogui.keyUp('down')
-                        pyautogui.press('up')
-                        self._last_jump_time = now
-                        self._was_crouching = False
-                        self._state = "normal"
-                        return "¡SALTO IMPULSO!", (0, 255, 128)
-
+            # Transición agachado → normal
             if self._state == "crouching":
-                pyautogui.keyUp('down')
+                kb.release_key(kb.VK_DOWN)
+
+                # Modo fácil: subir desde agachado dispara salto automático
+                if self._config.get("crouch_triggers_jump", False):
+                    if now - self._last_jump_time > 0.35:
+                        kb.press_key(kb.VK_UP)
+                        self._last_jump_time = now
+                    self._state = "normal"
+                    self._was_crouching = False
+                    return "¡SALTO IMPULSO!", (0, 255, 128)
 
             self._state = "normal"
             return "CORRIENDO", (255, 200, 0)
@@ -122,7 +126,7 @@ class GameController:
     def _release_all(self):
         """Suelta todas las teclas y resetea al estado normal."""
         if self._state == "crouching":
-            pyautogui.keyUp('down')
+            kb.release_key(kb.VK_DOWN)
         self._state = "normal"
         self._was_crouching = False
 

@@ -17,7 +17,7 @@ POSE_SMOOTH_LANDMARKS = True
 
 # ── Calibración ───────────────────────────────────────────────────────
 CALIBRATION_SECONDS = 3          # Duración de la fase de calibración
-SMOOTHING_WINDOW = 5             # Cuántos frames promediar para suavizar
+SMOOTHING_WINDOW = 3             # Menor = menos latencia, mayor = más estable
 
 # ── Tiempos de cooldown (segundos) ────────────────────────────────────
 JUMP_COOLDOWN = 0.4              # Tiempo mínimo entre saltos
@@ -36,9 +36,10 @@ LEVELS = {
     "facil": {
         "jump_offset": 0.07,
         "crouch_offset": 0.07,
-        "jump_mode": "press",      # Agacharte y subir dispara un salto (pulso)
-        "crouch_mode": "hold",     # Mantener abajo mientras estés agachado
-        "use_shoulders": True,     # Usa hombros para detección más robusta
+        "jump_mode": "press",              # Pulso único de flecha arriba
+        "crouch_mode": "hold",             # Mantener abajo mientras estés agachado
+        "crouch_triggers_jump": True,      # Subir desde agachado = salto automático
+        "use_shoulders": True,             # Usa hombros para detección más robusta
         "description": (
             "FÁCIL: Agáchate y sube rápido para SALTAR.\n"
             "       Agáchate y mantente abajo para AGACHARTE.\n"
@@ -48,9 +49,10 @@ LEVELS = {
     "dificil": {
         "jump_offset": 0.10,
         "crouch_offset": 0.10,
-        "jump_mode": "press",      # Pulso de flecha arriba al detectar salto
-        "crouch_mode": "hold",     # Mantener abajo mientras estés agachado
-        "use_shoulders": True,     # Usa hombros para detección más robusta
+        "jump_mode": "press",              # Pulso de flecha arriba al detectar salto
+        "crouch_mode": "hold",             # Mantener abajo mientras estés agachado
+        "crouch_triggers_jump": False,     # Solo sube por encima del umbral = salto
+        "use_shoulders": True,             # Usa hombros para detección más robusta
         "description": (
             "DIFÍCIL: Salta o ponte de puntitas para SALTAR (↑).\n"
             "         Agáchate para mantener ABAJO (↓).\n"
@@ -60,3 +62,19 @@ LEVELS = {
 }
 
 DEFAULT_LEVEL = "facil"
+
+# ── Presets de sensibilidad (ajustables en vivo con teclas 1-6) ───────
+# Offset menor = menos movimiento necesario = más sensible.
+# Presets 1-5 son fijos. Preset 6 (Custom) permite ajuste manual con W/S/I/K.
+SENSITIVITY_PRESETS = [
+    {"name": "Minimo",   "offset": 0.05},   # Tecla 1: casi no te mueves
+    {"name": "Bajo",     "offset": 0.08},   # Tecla 2: poco movimiento
+    {"name": "Normal",   "offset": 0.10},   # Tecla 3: default fácil
+    {"name": "Amplio",   "offset": 0.14},   # Tecla 4: default difícil
+    {"name": "Extremo",  "offset": 0.18},   # Tecla 5: mucho movimiento
+    {"name": "Custom",   "offset": 0.10},   # Tecla 6: ajustable con W/S I/K
+]
+
+# Índice inicial (0-based): 2 = "Normal" para fácil, 3 = "Amplio" para difícil
+DEFAULT_SENSITIVITY_EASY = 2
+DEFAULT_SENSITIVITY_HARD = 3

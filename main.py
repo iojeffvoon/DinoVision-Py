@@ -18,6 +18,7 @@ from config import (
     POSE_MODEL_COMPLEXITY, POSE_MIN_DETECTION_CONF,
     POSE_MIN_TRACKING_CONF, POSE_SMOOTH_LANDMARKS,
     CALIBRATION_SECONDS, LEVELS, DEFAULT_LEVEL,
+    SENSITIVITY_PRESETS, DEFAULT_SENSITIVITY_EASY, DEFAULT_SENSITIVITY_HARD,
 )
 from detector import PoseDetector
 from controller import GameController
@@ -47,16 +48,14 @@ def parse_args():
 
 
 def setup_camera():
-    """Inicializa y configura la cámara."""
-    cap = cv2.VideoCapture(CAMERA_INDEX)
+    """Inicializa la cámara con captura en hilo separado (latencia mínima)."""
+    from camera import CameraCapture
+    cap = CameraCapture(CAMERA_INDEX, CAMERA_WIDTH, CAMERA_HEIGHT, CAMERA_FPS)
     if not cap.isOpened():
         print("❌ Error: No se pudo abrir la cámara.")
         print("   Verifica que tu cámara esté conectada y no esté en uso.")
         sys.exit(1)
-
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAMERA_WIDTH)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CAMERA_HEIGHT)
-    cap.set(cv2.CAP_PROP_FPS, CAMERA_FPS)
+    cap.start()
     return cap
 
 
@@ -86,6 +85,85 @@ def draw_hud(image, status_text, status_color, level_name, fps):
     # Tecla para salir
     cv2.putText(image, "ESC=Salir", (CAMERA_WIDTH - 90, 42),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.35, (120, 120, 120), 1)
+
+
+def draw_controls(image, sensitivity_index, presets):
+    """Dibuja la barra inferior con controles de sensibilidad."""
+    h, w = image.shape[:2]
+    bar_h = 32
+    bar_y = h - bar_h
+
+    # Fondo negro
+    cv2.rectangle(image, (0, bar_y), (w, h), (0, 0, 0), -1)
+
+    # Nombre del preset actual
+    preset = presets[sensitivity_index]
+    is_custom = (sensitivity_index == len(presets) - 1)
+    label = f"Sens: {preset['name']}"
+    cv2.putText(image, label, (8, bar_y + 14),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.38, (0, 255, 255), 1)
+
+    # Dibujar botones 1-6 como indicadores
+    btn_start_x = 8
+    btn_y = bar_y + 26
+    for i in range(len(presets)):
+        num = str(i + 1)
+        is_active = (i == sensitivity_index)
+        color = (0, 255, 255) if is_active else (100, 100, 100)
+        bx = btn_start_x + i * 30
+        if is_active:
+            cv2.rectangle(image, (bx - 1, btn_y - 10), (bx + 20, btn_y + 2),
+                          color, -1)
+            cv2.putText(image, num, (bx + 4, btn_y),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.33, (0, 0, 0), 2)
+        else:
+            cv2.putText(image, num, (bx + 4, btn_y),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.33, color, 1)
+
+    # Ayuda: si estamos en Custom, mostrar W/S/I/K
+    if is_custom:
+        cv2.putText(image, "WS:Salto IK:Agache", (w - 145, bar_y + 14),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.28, (0, 200, 200), 1)
+    cv2.putText(image, "1-6:Modo R:Recal", (w - 128, bar_y + 26),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.28, (120, 120, 120), 1)
+
+
+def draw_guides(image, jump_threshold, crouch_threshold, current_y):
+    """Dibuja líneas guía horizontales mostrando los umbrales de salto/agacharse."""
+    h, w = image.shape[:2]
+
+    # Convertir umbrales normalizados a píxeles
+    jump_px = int(jump_threshold * h)
+    crouch_px = int(crouch_threshold * h)
+
+    # ── Línea de SALTO (verde, punteada) ──────────────────────────
+    for x in range(0, w, 18):
+        cv2.line(image, (x, jump_px), (min(x + 10, w), jump_px),
+                 (0, 255, 0), 1)
+    cv2.putText(image, "^ SALTAR", (w - 85, jump_px - 5),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.35, (0, 255, 0), 1)
+
+    # ── Línea de AGACHARSE (roja, punteada) ───────────────────────
+    for x in range(0, w, 18):
+        cv2.line(image, (x, crouch_px), (min(x + 10, w), crouch_px),
+                 (0, 0, 255), 1)
+    cv2.putText(image, "v AGACHARSE", (w - 110, crouch_px + 14),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.35, (0, 0, 255), 1)
+
+    # ── Marcador de posición actual ───────────────────────────────
+    if current_y is not None:
+        cur_px = int(current_y * h)
+        # Color según la zona en la que estés
+        if cur_px < jump_px:
+            color = (0, 255, 0)      # Verde — zona de salto
+        elif cur_px > crouch_px:
+            color = (0, 0, 255)      # Rojo — zona de agacharse
+        else:
+            color = (0, 255, 255)    # Amarillo — zona normal
+
+        # Triángulo indicador en el borde izquierdo
+        cv2.line(image, (0, cur_px), (20, cur_px), color, 3)
+        cv2.circle(image, (25, cur_px), 5, color, -1)
 
 
 def main():
@@ -123,11 +201,21 @@ def main():
     # ── Crear controlador ─────────────────────────────────────────────
     controller = GameController(level_config, normal_pos)
 
+    # ── Sensibilidad inicial según nivel ──────────────────────────────
+    if level_name == "facil":
+        sens_index = DEFAULT_SENSITIVITY_EASY
+    else:
+        sens_index = DEFAULT_SENSITIVITY_HARD
+    controller.set_sensitivity(SENSITIVITY_PRESETS[sens_index]["offset"])
+
     print(f"\n✅ ¡Calibración completa!")
     print(f"   Posición normal:    {normal_pos:.4f}")
     print(f"   Umbral salto:       {controller.jump_threshold:.4f}")
     print(f"   Umbral agacharse:   {controller.crouch_threshold:.4f}")
-    print(f"\n🎮 ¡Abre Chrome Dino y a jugar! (ESC para salir)\n")
+    print(f"   Sensibilidad:       {SENSITIVITY_PRESETS[sens_index]['name']}")
+    print(f"\n🎮 ¡Abre Chrome Dino y a jugar!")
+    print(f"   1-5 = sensibilidad fija | 6 = modo Custom (W/S I/K)")
+    print(f"   R = recalibrar | ESC = salir\n")
 
     # ── Bucle de juego ────────────────────────────────────────────────
     prev_time = time.time()
@@ -154,16 +242,54 @@ def main():
             now = time.time()
             dt = now - prev_time
             if dt > 0:
-                fps = 0.8 * fps + 0.2 * (1.0 / dt)  # EMA suavizado
+                fps = 0.8 * fps + 0.2 * (1.0 / dt)
             prev_time = now
 
-            # Dibujar HUD
+            # Dibujar guías visuales, controles y HUD
+            draw_guides(image, controller.jump_threshold,
+                        controller.crouch_threshold, pos_y)
+            draw_controls(image, sens_index, SENSITIVITY_PRESETS)
             draw_hud(image, status_text, status_color, level_name, fps)
 
             cv2.imshow('Dino Cam Control', image)
 
-            if cv2.waitKey(1) & 0xFF == 27:
+            # ── Manejo de teclas ──────────────────────────────────────
+            key = cv2.waitKey(1) & 0xFF
+            if key == 27:  # ESC
                 break
+            elif ord('1') <= key <= ord('6'):
+                sens_index = key - ord('1')  # 0-5
+                new_offset = SENSITIVITY_PRESETS[sens_index]["offset"]
+                controller.set_sensitivity(new_offset)
+                name = SENSITIVITY_PRESETS[sens_index]['name']
+                if sens_index == 5:
+                    print(f"🎚  {name}: Usa W/S (salto) I/K (agache) para ajustar")
+                else:
+                    print(f"🎚  Sensibilidad: {name} (offset: {new_offset})")
+            # ── Ajuste manual SOLO en modo Custom (6) ────────────────
+            elif sens_index == 5:  # Solo funciona en Custom
+                if key in (ord('w'), ord('W')):
+                    controller.adjust_jump(-0.01)
+                    print(f"📏 Salto:  {controller.jump_threshold:.3f} (↑)")
+                elif key in (ord('s'), ord('S')):
+                    controller.adjust_jump(0.01)
+                    print(f"📏 Salto:  {controller.jump_threshold:.3f} (↓)")
+                elif key in (ord('i'), ord('I')):
+                    controller.adjust_crouch(-0.01)
+                    print(f"📏 Agache: {controller.crouch_threshold:.3f} (↑)")
+                elif key in (ord('k'), ord('K')):
+                    controller.adjust_crouch(0.01)
+                    print(f"📏 Agache: {controller.crouch_threshold:.3f} (↓)")
+            # ── Recalibrar ───────────────────────────────────────
+            elif key in (ord('r'), ord('R')):
+                print("\n📐 Recalibrando... Párate normalmente.")
+                normal_pos = detector.calibrate(
+                    cap, CALIBRATION_SECONDS, use_shoulders, draw_calibration
+                )
+                controller = GameController(level_config, normal_pos)
+                controller.set_sensitivity(
+                    SENSITIVITY_PRESETS[sens_index]["offset"])
+                print(f"✅ Recalibrado! Posición: {normal_pos:.4f}")
 
     except KeyboardInterrupt:
         print("\n⏹  Interrumpido por el usuario.")
