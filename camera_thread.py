@@ -141,6 +141,7 @@ class CameraThread(QThread):
             cv2.putText(image, status_text, (10, 22),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, status_color, 2)
 
+            self._draw_guides(image, pos_y)
             self._emit_frame(image)
 
             # FPS
@@ -154,6 +155,37 @@ class CameraThread(QThread):
             time.sleep(0.01)
 
         self._cleanup()
+
+    def _draw_guides(self, image, current_y):
+        if not self.controller: return
+        import cv2
+        h, w = image.shape[:2]
+        jump_px = int(self.controller.jump_threshold * h)
+        crouch_px = int(self.controller.crouch_threshold * h)
+
+        # Línea SALTO
+        for x in range(0, w, 18): 
+            cv2.line(image, (x, jump_px), (min(x + 10, w), jump_px), (0, 255, 0), 1)
+        cv2.putText(image, "^ SALTAR", (w - 85, jump_px - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (0, 255, 0), 1)
+
+        # Línea AGACHARSE
+        for x in range(0, w, 18): 
+            cv2.line(image, (x, crouch_px), (min(x + 10, w), crouch_px), (0, 0, 255), 1)
+        cv2.putText(image, "v AGACHARSE", (w - 110, crouch_px + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (0, 0, 255), 1)
+
+        # Marcador
+        if current_y is not None:
+            cur_px = int(current_y * h)
+            if cur_px < jump_px: color = (0, 255, 0)
+            elif cur_px > crouch_px: color = (0, 0, 255)
+            else: color = (0, 255, 255)
+            cv2.line(image, (0, cur_px), (20, cur_px), color, 3)
+            cv2.circle(image, (25, cur_px), 5, color, -1)
+
+        # HUD de valores
+        cv2.rectangle(image, (0, 0), (180, 45), (0, 0, 0), -1)
+        cv2.putText(image, f"Salto (Arr/Abj): {self.controller.jump_threshold:.2f}", (10, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 0), 1)
+        cv2.putText(image, f"Agache (Izq/Der): {self.controller.crouch_threshold:.2f}", (10, 35), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
 
     def _emit_frame(self, frame_bgr):
         """Convierte frame BGR de OpenCV a QPixmap y emite la señal."""

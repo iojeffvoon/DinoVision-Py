@@ -204,3 +204,27 @@ class MainWindow(QMainWindow):
         if self.camera_thread and self.camera_thread.isRunning():
             self.camera_thread.stop()
         event.accept()
+
+    def keyPressEvent(self, event):
+        if self.camera_thread and self.camera_thread.controller:
+            ctrl = self.camera_thread.controller
+            
+            # Flechas Arriba/Abajo modifican salto
+            if event.key() == Qt.Key.Key_Up:
+                ctrl.adjust_jump(-0.01)
+            elif event.key() == Qt.Key.Key_Down:
+                ctrl.adjust_jump(0.01)
+                
+            # Flechas Izquierda/Derecha modifican agacharse
+            elif event.key() == Qt.Key.Key_Left:
+                ctrl.adjust_crouch(-0.01)
+            elif event.key() == Qt.Key.Key_Right:
+                ctrl.adjust_crouch(0.01)
+                
+            # Restringir límites para que las líneas no se cruzan o salgan de pantalla
+            ctrl._jump_threshold = max(0.05, min(ctrl._jump_threshold, 0.95))
+            ctrl._crouch_threshold = max(0.05, min(ctrl._crouch_threshold, 0.95))
+            if ctrl._jump_threshold > ctrl._crouch_threshold - 0.05:
+                ctrl._jump_threshold = ctrl._crouch_threshold - 0.05
+                
+        super().keyPressEvent(event)
