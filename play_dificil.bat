@@ -8,7 +8,7 @@ if not exist venv_dino\Scripts\python.exe (
     exit /b 1
 )
 
-echo Iniciando Dino Cam Control (Modo Dificil)...
+echo Iniciando Dino Cam Control...
 echo.
-venv_dino\Scripts\python.exe main.py --nivel dificil
+venv_dino\Scripts\python.exe main.py
 pause

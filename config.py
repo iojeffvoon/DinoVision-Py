@@ -40,6 +40,10 @@ LEVELS = {
         "crouch_mode": "hold",             # Mantener abajo mientras estés agachado
         "crouch_triggers_jump": True,      # Subir desde agachado = salto automático
         "use_shoulders": True,             # Usa hombros para detección más robusta
+        "game_speed": 4.5,
+        "game_accel": 0.0005,
+        "game_gap_min": 180,
+        "game_gap_max": 500,
         "description": (
             "FÁCIL: Agáchate y sube rápido para SALTAR.\n"
             "       Agáchate y mantente abajo para AGACHARTE.\n"
@@ -53,6 +57,10 @@ LEVELS = {
         "crouch_mode": "hold",             # Mantener abajo mientras estés agachado
         "crouch_triggers_jump": False,     # Solo sube por encima del umbral = salto
         "use_shoulders": True,             # Usa hombros para detección más robusta
+        "game_speed": 7.0,
+        "game_accel": 0.0015,
+        "game_gap_min": 100,
+        "game_gap_max": 280,
         "description": (
             "DIFÍCIL: Salta o ponte de puntitas para SALTAR (↑).\n"
             "         Agáchate para mantener ABAJO (↓).\n"

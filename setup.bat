@@ -48,7 +48,6 @@ echo ===================================================
 echo   Instalacion completada!
 echo.
 echo   Para jugar haz doble-clic en:
-echo     play.bat          (modo facil)
-echo     play_dificil.bat  (modo dificil)
+echo     play.bat
 echo ===================================================
 pause

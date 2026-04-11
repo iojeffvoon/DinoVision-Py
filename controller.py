@@ -1,15 +1,13 @@
 """
-Módulo de control: traduce las posiciones detectadas en teclas del juego.
+Módulo de control: traduce las posiciones detectadas en acciones lógicas.
 Maneja cooldowns, estados y la lógica específica de cada nivel de dificultad.
-Usa ctypes (keyboard_input) para envío de teclas de baja latencia (~microsegundos).
+Retorna strings de comando para ser procesados por la UI u otras capas.
 """
 
 import time
-import keyboard_input as kb
-
 
 class GameController:
-    """Controla las teclas del Chrome Dino según el nivel de dificultad."""
+    """Controla la lógica del juego según el nivel de dificultad."""
 
     def __init__(self, level_config, normal_position):
         """
@@ -63,16 +61,19 @@ class GameController:
     def update(self, position_y):
         """
         Actualiza el estado del controlador basándose en la posición Y actual.
-        Retorna una tupla (estado_texto, color_bgr) para mostrar en pantalla.
+        Retorna una tupla (estado_texto, color_bgr, command).
+        
+        Comandos posibles: "JUMP", "CROUCH", "RELEASE", "NORMAL", o None.
 
         Args:
             position_y: posición Y suavizada del jugador (None si no se detecta).
         """
         now = time.time()
+        command = "NORMAL"
 
         if position_y is None:
             self._release_all()
-            return "SIN DETECCIÓN", (100, 100, 100)
+            return "SIN DETECCIÓN", (100, 100, 100), "NORMAL"
 
         crouch_mode = self._config["crouch_mode"]
 
@@ -80,56 +81,51 @@ class GameController:
         if position_y < self._jump_threshold:
             if self._state != "jumping":
                 if now - self._last_jump_time > 0.4:  # Cooldown de salto
-                    # Soltar agachado si estaba
-                    if self._state == "crouching":
-                        kb.release_key(kb.VK_DOWN)
-
-                    kb.press_key(kb.VK_UP)
+                    # En PyQt6 UI el JS manejará que el salto interrumpa el agachado automáticamente
                     self._last_jump_time = now
                     self._state = "jumping"
                     self._was_crouching = False
+                    command = "JUMP"
 
-            return "¡SALTANDO!", (0, 255, 0)
+            return "¡SALTANDO!", (0, 255, 0), command
 
         # ── Detectar AGACHARSE ────────────────────────────────────────
         elif position_y > self._crouch_threshold:
             if self._state != "crouching":
                 if now - self._last_crouch_time > 0.2:  # Cooldown de agacharse
-                    if crouch_mode == "hold":
-                        kb.hold_key(kb.VK_DOWN)
-                    else:
-                        kb.press_key(kb.VK_DOWN)
                     self._last_crouch_time = now
                     self._state = "crouching"
                     self._was_crouching = True
+                    command = "CROUCH"
 
-            return "¡AGACHADO!", (0, 0, 255)
+            return "¡AGACHADO!", (0, 0, 255), command
 
         # ── Posición NORMAL ───────────────────────────────────────────
         else:
             # Transición agachado → normal
             if self._state == "crouching":
-                kb.release_key(kb.VK_DOWN)
+                command = "RELEASE"
 
                 # Modo fácil: subir desde agachado dispara salto automático
                 if self._config.get("crouch_triggers_jump", False):
                     if now - self._last_jump_time > 0.35:
-                        kb.press_key(kb.VK_UP)
+                        command = "JUMP"
                         self._last_jump_time = now
                     self._state = "normal"
                     self._was_crouching = False
-                    return "¡SALTO IMPULSO!", (0, 255, 128)
+                    if command == "JUMP":
+                        return "¡SALTO IMPULSO!", (0, 255, 128), command
+                    return "CORRIENDO", (255, 200, 0), command
 
             self._state = "normal"
-            return "CORRIENDO", (255, 200, 0)
+            return "CORRIENDO", (255, 200, 0), command if command != "NORMAL" else "NORMAL"
 
     def _release_all(self):
-        """Suelta todas las teclas y resetea al estado normal."""
-        if self._state == "crouching":
-            kb.release_key(kb.VK_DOWN)
+        """Genera el reset lógico."""
         self._state = "normal"
         self._was_crouching = False
 
     def release(self):
         """Limpieza final al cerrar el programa."""
         self._release_all()
+        return "RELEASE"
