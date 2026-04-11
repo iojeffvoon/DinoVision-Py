@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul 2>&1
-cd /d "%~dp0"
+cd /d "%~dp0\.."
 
 echo ===================================================
 echo   Construyendo ejecutable standalone
@@ -21,7 +21,7 @@ echo [2/3] Verificando PyInstaller...
 python -m pip install pyinstaller >nul 2>&1
 
 echo [3/3] Ejecutando compilacion...
-pyinstaller build.spec --clean -y
+pyinstaller scripts\build.spec --clean -y
 
 echo.
 echo ===================================================

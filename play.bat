@@ -13,7 +13,7 @@ if not exist venv_dino\Scripts\python.exe (
     exit /b 1
 )
 
-venv_dino\Scripts\python.exe main.py
+venv_dino\Scripts\python.exe -m src.main
 
 echo.
 echo ===================================================

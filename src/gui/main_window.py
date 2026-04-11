@@ -8,8 +8,8 @@ from PyQt6.QtCore import Qt, QUrl, QUrlQuery, QSettings, QTimer
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtGui import QPixmap
 
-from config import LEVELS
-from camera_thread import CameraThread
+from src.core.config import LEVELS
+from src.vision.camera_thread import CameraThread
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -82,9 +82,9 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout()
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         
-        self.calib_label = QLabel()
+        self.calib_label = QLabel("Cargando Cámara...")
         self.calib_label.setFixedSize(640, 480)
-        self.calib_label.setStyleSheet("background-color: black;")
+        self.calib_label.setStyleSheet("background-color: black; color: white; font-size: 24px;")
         self.calib_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         
         layout.addWidget(self.calib_label)
@@ -104,9 +104,10 @@ class MainWindow(QMainWindow):
         right_panel = QWidget()
         right_layout = QVBoxLayout(right_panel)
         
-        self.cam_label = QLabel()
+        self.cam_label = QLabel("Cargando Cámara...")
         self.cam_label.setFixedSize(320, 240)
-        self.cam_label.setStyleSheet("background-color: black;")
+        self.cam_label.setStyleSheet("background-color: black; color: white; font-size: 18px;")
+        self.cam_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         right_layout.addWidget(self.cam_label)
 
         self.fps_label = QLabel("FPS: 0")
@@ -136,6 +137,7 @@ class MainWindow(QMainWindow):
         self.current_level = level_name
         self.settings.setValue("last_level", level_name)
         
+        self.calib_label.setText("Cargando Cámara...")
         self.stacked_widget.setCurrentWidget(self.calib_widget)
         
         # Iniciar cámara en hilo separado
@@ -158,7 +160,11 @@ class MainWindow(QMainWindow):
         self.stacked_widget.setCurrentWidget(self.game_widget)
         
         # Cargar el HTML local usando ruta segura para PyInstaller (sys._MEIPASS)
-        base_dir = sys._MEIPASS if getattr(sys, 'frozen', False) else os.path.dirname(__file__)
+        if getattr(sys, 'frozen', False):
+            base_dir = sys._MEIPASS
+        else:
+            base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
         html_path = os.path.abspath(os.path.join(base_dir, "web", "index.html"))
         
         config = LEVELS[self.current_level]
@@ -183,7 +189,7 @@ class MainWindow(QMainWindow):
         self.web_view.setUrl(QUrl("about:blank"))
         
         # 3. Limpiar la etiqueta de la cámara para la próxima vez
-        self.cam_label.clear()
+        self.cam_label.setText("Cargando Cámara...")
         self.data_label.setText("FPS: 0\nEstado: Esperando...") if hasattr(self, 'data_label') else None
         if hasattr(self, 'fps_label'): self.fps_label.setText("FPS: 0")
         if hasattr(self, 'state_label'): self.state_label.setText("Estado: Esperando...")
@@ -219,16 +225,16 @@ class MainWindow(QMainWindow):
         if self.camera_thread and self.camera_thread.controller:
             ctrl = self.camera_thread.controller
             
-            # Flechas Arriba/Abajo modifican salto
-            if event.key() == Qt.Key.Key_Up:
+            # Teclas W/S modifican salto
+            if event.key() == Qt.Key.Key_W:
                 ctrl.adjust_jump(-0.01)
-            elif event.key() == Qt.Key.Key_Down:
+            elif event.key() == Qt.Key.Key_S:
                 ctrl.adjust_jump(0.01)
                 
-            # Flechas Izquierda/Derecha modifican agacharse
-            elif event.key() == Qt.Key.Key_Left:
+            # Teclas A/D modifican agacharse
+            elif event.key() == Qt.Key.Key_A:
                 ctrl.adjust_crouch(-0.01)
-            elif event.key() == Qt.Key.Key_Right:
+            elif event.key() == Qt.Key.Key_D:
                 ctrl.adjust_crouch(0.01)
                 
             # Restringir límites para que las líneas no se cruzan o salgan de pantalla

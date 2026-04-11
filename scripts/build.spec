@@ -15,8 +15,8 @@ except ImportError:
     pass
 
 a = Analysis(
-    ['main.py'],
-    pathex=[],
+    ['src/main.py'],
+    pathex=['.'],
     binaries=binaries,
     datas=[('web', 'web')],
     hiddenimports=['mediapipe', 'cv2', 'PyQt6.QtWebEngineCore'],

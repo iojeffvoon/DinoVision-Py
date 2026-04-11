@@ -9,16 +9,16 @@ import cv2
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtGui import QImage, QPixmap
 
-from config import (
+from src.core.config import (
     CAMERA_INDEX, CAMERA_WIDTH, CAMERA_HEIGHT, CAMERA_FPS,
     POSE_MODEL_COMPLEXITY, POSE_MIN_DETECTION_CONF,
     POSE_MIN_TRACKING_CONF, POSE_SMOOTH_LANDMARKS,
     CALIBRATION_SECONDS, LEVELS, DEFAULT_SENSITIVITY_EASY, DEFAULT_SENSITIVITY_HARD,
     SENSITIVITY_PRESETS
 )
-from camera import CameraCapture
-from detector import PoseDetector
-from controller import GameController
+from src.vision.camera import CameraCapture
+from src.vision.detector import PoseDetector
+from src.logic.controller import GameController
 
 class CameraThread(QThread):
     # Señales para comunicación con la GUI
@@ -184,8 +184,8 @@ class CameraThread(QThread):
 
         # HUD de valores
         cv2.rectangle(image, (0, 0), (180, 45), (0, 0, 0), -1)
-        cv2.putText(image, f"Salto (Arr/Abj): {self.controller.jump_threshold:.2f}", (10, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 0), 1)
-        cv2.putText(image, f"Agache (Izq/Der): {self.controller.crouch_threshold:.2f}", (10, 35), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
+        cv2.putText(image, f"Salto (W/S): {self.controller.jump_threshold:.2f}", (10, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 0), 1)
+        cv2.putText(image, f"Agache (A/D): {self.controller.crouch_threshold:.2f}", (10, 35), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
 
     def _emit_frame(self, frame_bgr):
         """Convierte frame BGR de OpenCV a QPixmap y emite la señal."""

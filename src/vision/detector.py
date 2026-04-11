@@ -6,7 +6,7 @@ Encapsula toda la lógica de MediaPipe y el procesamiento de landmarks.
 import time
 import collections
 import mediapipe as mp
-from config import SMOOTHING_WINDOW
+from src.core.config import SMOOTHING_WINDOW
 
 
 class PoseDetector:
