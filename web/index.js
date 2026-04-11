@@ -102,8 +102,15 @@
      * Default game configuration.
      * @enum {number}
      */
+    var _params = new URLSearchParams(window.location.search);
+    var _speed  = parseFloat(_params.get('speed'))  || 6.0;   
+    var _accel  = parseFloat(_params.get('accel'))  || 0.001;
+    var _gapMin = parseInt(_params.get('gapMin')) || 120;   
+    var _gapMax = parseInt(_params.get('gapMax')) || 380;
+    var _birdDist = parseInt(_params.get('birdDist')) || 150;
+
     Runner.config = {
-        ACCELERATION: 0.001,
+        ACCELERATION: _accel,
         BG_CLOUD_SPEED: 0.2,
         BOTTOM_PAD: 10,
         CLEAR_TIME: 3000,
@@ -120,9 +127,10 @@
         MAX_OBSTACLE_DUPLICATION: 2,
         MAX_SPEED: 13,
         MIN_JUMP_HEIGHT: 35,
+        MIN_FLIGHT_OBSTACLE_DISTANCE: _birdDist,
         MOBILE_SPEED_COEFFICIENT: 1.2,
         RESOURCE_TEMPLATE_ID: 'audio-resources',
-        SPEED: 6,
+        SPEED: _speed,
         SPEED_DROP_COEFFICIENT: 3,
         ARCADE_MODE_INITIAL_TOP_POSITION: 35,
         ARCADE_MODE_TOP_POSITION_PERCENT: 0.1
@@ -1514,7 +1522,24 @@
             frameRate: 1000 / 6,
             speedOffset: .8
         }
-    ];
+    ]; // Fin original de Obstacle.types
+
+    // ── DinoVision Dynamic Overrides ──────────────────────────────
+    Obstacle.types.forEach(function(type) {
+        // Forzar el gap mínimo de nuestra configuración
+        type.minGap = typeof _gapMin !== 'undefined' ? _gapMin : type.minGap;
+        
+        // Si es el pájaro, permitir que aparezca desde la velocidad inicial
+        if (type.type === 'PTERODACTYL') {
+            type.minSpeed = typeof _speed !== 'undefined' ? _speed : type.minSpeed;
+        }
+    });
+
+    // Forzar el coeficiente de gap máximo
+    if (typeof _gapMin !== 'undefined' && typeof _gapMax !== 'undefined' && _gapMin > 0) {
+        Obstacle.MAX_GAP_COEFFICIENT = _gapMax / _gapMin;
+    }
+    // ──────────────────────────────────────────────────────────────
 
 
     //******************************************************************************

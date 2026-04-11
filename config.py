@@ -36,6 +36,20 @@ LEVELS = {
     "facil": {
         "jump_offset": 0.07,
         "crouch_offset": 0.07,
+        "jump_mode": "press",
+        "crouch_mode": "hold",
+        "crouch_triggers_jump": True,
+        "use_shoulders": True,
+        "game_speed": 4.5,
+        "game_accel": 0.0005,
+        "game_gap_min": 350,
+        "game_gap_max": 750,
+        "game_bird_dist": 10,
+        "description": "FÁCIL: Distancia muy amplia entre obstáculos."
+    },
+    "normal": {
+        "jump_offset": 0.07,
+        "crouch_offset": 0.07,
         "jump_mode": "press",              # Pulso único de flecha arriba
         "crouch_mode": "hold",             # Mantener abajo mientras estés agachado
         "crouch_triggers_jump": True,      # Subir desde agachado = salto automático
@@ -44,8 +58,9 @@ LEVELS = {
         "game_accel": 0.0005,
         "game_gap_min": 180,
         "game_gap_max": 500,
+        "game_bird_dist": 150,
         "description": (
-            "FÁCIL: Agáchate y sube rápido para SALTAR.\n"
+            "NORMAL: Agáchate y sube rápido para SALTAR.\n"
             "       Agáchate y mantente abajo para AGACHARTE.\n"
             "       Detección con hombros (más estable)."
         ),
@@ -61,6 +76,7 @@ LEVELS = {
         "game_accel": 0.0015,
         "game_gap_min": 100,
         "game_gap_max": 280,
+        "game_bird_dist": 100,
         "description": (
             "DIFÍCIL: Salta o ponte de puntitas para SALTAR (↑).\n"
             "         Agáchate para mantener ABAJO (↓).\n"
@@ -69,7 +85,7 @@ LEVELS = {
     },
 }
 
-DEFAULT_LEVEL = "facil"
+DEFAULT_LEVEL = "normal"
 
 # ── Presets de sensibilidad (ajustables en vivo con teclas 1-6) ───────
 # Offset menor = menos movimiento necesario = más sensible.

@@ -39,10 +39,6 @@ class MainWindow(QMainWindow):
         self.game_widget = QWidget()
         self._setup_game_ui()
         self.stacked_widget.addWidget(self.game_widget)
-        
-        # Timer para consultar el Score al frontend
-        self.score_timer = QTimer(self)
-        self.score_timer.timeout.connect(self.fetch_score)
 
     def _setup_menu_ui(self):
         layout = QVBoxLayout()
@@ -54,16 +50,25 @@ class MainWindow(QMainWindow):
         layout.addWidget(title)
 
         # Leer configuración para saber último nivel
-        last_level = self.settings.value("last_level", "facil")
+        last_level = self.settings.value("last_level", "normal")
 
+        # Botón Fácil
         btn_facil = QPushButton("Modo Fácil")
         btn_facil.setFixedSize(200, 50)
-        # Resaltado visual si fue el último
         facil_style = "font-size: 18px;" + (" font-weight: bold; border: 2px solid #00ff00;" if last_level == "facil" else "")
         btn_facil.setStyleSheet(facil_style)
         btn_facil.clicked.connect(lambda: self.start_game("facil"))
         layout.addWidget(btn_facil, alignment=Qt.AlignmentFlag.AlignCenter)
 
+        # Botón Normal
+        btn_normal = QPushButton("Modo Normal")
+        btn_normal.setFixedSize(200, 50)
+        normal_style = "font-size: 18px; margin-top: 10px;" + (" font-weight: bold; border: 2px solid #00ff00;" if last_level == "normal" else "")
+        btn_normal.setStyleSheet(normal_style)
+        btn_normal.clicked.connect(lambda: self.start_game("normal"))
+        layout.addWidget(btn_normal, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        # Botón Difícil
         btn_dificil = QPushButton("Modo Difícil")
         btn_dificil.setFixedSize(200, 50)
         dificil_style = "font-size: 18px; margin-top: 10px;" + (" font-weight: bold; border: 2px solid #00ff00;" if last_level == "dificil" else "")
@@ -113,11 +118,10 @@ class MainWindow(QMainWindow):
         self.state_label.setStyleSheet("font-size: 16px; padding: 10px;")
         self.state_label.setAlignment(Qt.AlignmentFlag.AlignTop)
         right_layout.addWidget(self.state_label)
-        
-        self.score_label = QLabel("Score: 0")
-        self.score_label.setStyleSheet("font-size: 24px; font-weight: bold; color: #00ffcc; padding: 10px;")
-        self.score_label.setAlignment(Qt.AlignmentFlag.AlignTop)
-        right_layout.addWidget(self.score_label)
+        self.btn_back = QPushButton("Volver al Menú")
+        self.btn_back.setStyleSheet("font-size: 14px; font-weight: bold; background-color: #f87171; color: #111118; margin-top: 20px;")
+        self.btn_back.clicked.connect(self.return_to_menu)
+        right_layout.addWidget(self.btn_back)
         
         right_layout.addStretch()
         splitter.addWidget(right_panel)
@@ -165,20 +169,27 @@ class MainWindow(QMainWindow):
         query.addQueryItem("accel", str(config.get("game_accel", 0.001)))
         query.addQueryItem("gapMin", str(config.get("game_gap_min", 120)))
         query.addQueryItem("gapMax", str(config.get("game_gap_max", 300)))
+        query.addQueryItem("birdDist", str(config.get("game_bird_dist", 150)))
         
         url.setQuery(query)
         self.web_view.load(url)
+    def return_to_menu(self):
+        """Detiene el juego actual y vuelve al menú principal."""
+        # 1. Detener cámara
+        if self.camera_thread and self.camera_thread.isRunning():
+            self.camera_thread.stop()
         
-        # Iniciar polling del score
-        self.score_timer.start(500)
-
-    def fetch_score(self):
-        """Consulta asincrónicamente el score al contenedor JS"""
-        self.web_view.page().runJavaScript("window.dinoGetScore ? window.dinoGetScore() : 0", self.update_score_ui)
-
-    def update_score_ui(self, score):
-        """Callback del runJavaScript con el score"""
-        self.score_label.setText(f"Score: {score}")
+        # 2. Limpiar el motor web (evita que el juego suene de fondo)
+        self.web_view.setUrl(QUrl("about:blank"))
+        
+        # 3. Limpiar la etiqueta de la cámara para la próxima vez
+        self.cam_label.clear()
+        self.data_label.setText("FPS: 0\nEstado: Esperando...") if hasattr(self, 'data_label') else None
+        if hasattr(self, 'fps_label'): self.fps_label.setText("FPS: 0")
+        if hasattr(self, 'state_label'): self.state_label.setText("Estado: Esperando...")
+        
+        # 4. Volver al menú
+        self.stacked_widget.setCurrentWidget(self.menu_widget)
 
     def on_action(self, status_text: str, status_color: tuple, command: str):
         # Actualizar UI lateral con el código de color y texto de estado
@@ -200,7 +211,6 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         """Implementa de forma segura el limpiado de recursos antes de cerrar."""
-        self.score_timer.stop()
         if self.camera_thread and self.camera_thread.isRunning():
             self.camera_thread.stop()
         event.accept()
